@@ -1,0 +1,6 @@
+{
+  "name": "ELECTROFIX ASSISTANT",
+  "description": "Plataforma profesional de asistencia técnica electrónica multimarca con IA Gemini, catálogo de dispositivos, biblioteca de esquemas, diagnóstico de fallas y analizador visual de placas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

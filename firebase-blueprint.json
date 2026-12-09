@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Technician or administrator account profile and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["technician", "admin"] },
+        "specialty": { "type": "string", "maxLength": 120 },
+        "unitsPreference": { "type": "string", "enum": ["metric", "imperial"] },
+        "defaultSafetyMode": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "unitsPreference", "defaultSafetyMode", "createdAt", "updatedAt"]
+    },
+    "DeviceRecord": {
+      "title": "DeviceRecord",
+      "description": "Multi-brand hardware technical specification sheet.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["mobile", "computer", "electronics"] },
+        "subcategory": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "commercialModel": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "modelNumbers": { "type": "array", "description": "Max 12 model variants" },
+        "releaseYear": { "type": "string", "maxLength": 20 },
+        "os": { "type": "string", "maxLength": 140 },
+        "processor": { "type": "string", "maxLength": 160 },
+        "memory": { "type": "string", "maxLength": 140 },
+        "storage": { "type": "string", "maxLength": 160 },
+        "display": { "type": "string", "maxLength": 180 },
+        "battery": { "type": "string", "maxLength": 160 },
+        "mainComponents": { "type": "array", "description": "Max 20 key components" },
+        "boardFeatures": { "type": "string", "maxLength": 1200 },
+        "versionHistory": { "type": "string", "maxLength": 1200 },
+        "availableDocs": { "type": "array", "description": "Max 20 references" },
+        "verificationStatus": { "type": "string", "enum": ["verified", "partial", "pending_verification"] },
+        "pendingFields": { "type": "array", "description": "Max 15 fields pending verification" },
+        "sourceReference": { "type": "string", "maxLength": 300 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "subcategory", "brand", "commercialModel", "verificationStatus", "ownerId", "isPublic", "createdAt", "updatedAt"]
+    },
+    "SchematicDocument": {
+      "title": "SchematicDocument",
+      "description": "Electronic schematic, board map, connector pinout, or service manual metadata.",
+      "type": "object",
+      "properties": {
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "exactModel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "boardRevision": { "type": "string", "maxLength": 80 },
+        "docType": {
+          "type": "string",
+          "enum": [
+            "Diagrama de bloques",
+            "Esquema electrónico",
+            "Diagrama de circuitos",
+            "Diagrama de conexión",
+            "Vista de componentes",
+            "Mapa de placa",
+            "Documentación de conectores",
+            "Diagrama de alimentación",
+            "Documentación de señales",
+            "Manual de servicio",
+            "Diagrama de arquitectura"
+          ]
+        },
+        "origin": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "docDate": { "type": "string", "maxLength": 40 },
+        "version": { "type": "string", "maxLength": 40 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "partial", "pending_verification"] },
+        "sourceReference": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "licenseNotice": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "fileType": { "type": "string", "enum": ["pdf", "image", "vector"] },
+        "fileUrl": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brand", "exactModel", "docType", "origin", "verificationStatus", "sourceReference", "licenseNotice", "fileType", "ownerId", "isPublic", "createdAt", "updatedAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Private AI technical assistant conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "deviceContext": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a technician's AI chat session.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "confidence": { "type": "string", "enum": ["high", "medium", "low", "n/a"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "ownerId", "role", "content", "createdAt"]
+    },
+    "DiagnosticCase": {
+      "title": "DiagnosticCase",
+      "description": "Guided fault diagnostic case and generated technical report.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "variant": { "type": "string", "maxLength": 80 },
+        "deviceType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "faultCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "symptom": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "history": { "type": "string", "maxLength": 2000 },
+        "reportMarkdown": { "type": "string", "minLength": 1, "maxLength": 25000 },
+        "relatedDocIds": { "type": "array", "description": "Max 10 schematic IDs" },
+        "status": { "type": "string", "enum": ["open", "resolved", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "brand", "model", "deviceType", "faultCategory", "symptom", "reportMarkdown", "status", "createdAt", "updatedAt"]
+    },
+    "BoardAnalysis": {
+      "title": "BoardAnalysis",
+      "description": "Saved visual PCB inspection analysis and coordinate annotations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "boardLabel": { "type": "string", "maxLength": 160 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "annotations": { "type": "array", "description": "Max 30 coordinate annotations" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "summary", "createdAt", "updatedAt"]
+    },
+    "KnowledgeArticle": {
+      "title": "KnowledgeArticle",
+      "description": "Structured technical knowledge base article with verification metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brand": { "type": "string", "maxLength": 80 },
+        "model": { "type": "string", "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "partial", "pending_verification"] },
+        "sources": { "type": "array", "description": "Max 10 sources" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "summary", "content", "verificationStatus", "isPublic", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and preferences."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceRecord" },
+      "description": "Technical specifications for multi-brand devices."
+    },
+    "/schematics/{schematicId}": {
+      "schema": { "$ref": "#/entities/SchematicDocument" },
+      "description": "Electronic schematic and service manual catalog."
+    },
+    "/chatSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "AI technical assistant sessions owned by a user."
+    },
+    "/chatSessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chat messages belonging to a parent session."
+    },
+    "/diagnostics/{diagnosticId}": {
+      "schema": { "$ref": "#/entities/DiagnosticCase" },
+      "description": "Guided fault diagnostic reports owned by a user."
+    },
+    "/boardAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/BoardAnalysis" },
+      "description": "Visual PCB inspection records owned by a user."
+    },
+    "/knowledgeArticles/{articleId}": {
+      "schema": { "$ref": "#/entities/KnowledgeArticle" },
+      "description": "Technical knowledge base articles with source attribution."
+    }
+  }
+}

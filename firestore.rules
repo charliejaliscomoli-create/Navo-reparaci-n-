@@ -1,0 +1,400 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'charliejaliscomoli@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isBoundedStringList(data, field, maxItems) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is string)
+      );
+    }
+
+    // === Entity Validation Blueprints ===
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'unitsPreference', 'defaultSafetyMode', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'specialty', 'unitsPreference', 'defaultSafetyMode', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.email, 3, 200) &&
+        isBoundedString(data.displayName, 1, 120) &&
+        data.role in ['technician', 'admin'] &&
+        isOptionalString(data, 'specialty', 120) &&
+        data.unitsPreference in ['metric', 'imperial'] &&
+        data.defaultSafetyMode is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceRecord(data) {
+      return data.keys().hasAll(['category', 'subcategory', 'brand', 'commercialModel', 'verificationStatus', 'ownerId', 'isPublic', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'category', 'subcategory', 'brand', 'commercialModel', 'modelNumbers', 'releaseYear',
+          'os', 'processor', 'memory', 'storage', 'display', 'battery', 'mainComponents',
+          'boardFeatures', 'versionHistory', 'availableDocs', 'verificationStatus', 'pendingFields',
+          'sourceReference', 'ownerId', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.category in ['mobile', 'computer', 'electronics'] &&
+        isBoundedString(data.subcategory, 1, 80) &&
+        isBoundedString(data.brand, 1, 80) &&
+        isBoundedString(data.commercialModel, 1, 140) &&
+        isBoundedStringList(data, 'modelNumbers', 12) &&
+        isOptionalString(data, 'releaseYear', 20) &&
+        isOptionalString(data, 'os', 140) &&
+        isOptionalString(data, 'processor', 160) &&
+        isOptionalString(data, 'memory', 140) &&
+        isOptionalString(data, 'storage', 160) &&
+        isOptionalString(data, 'display', 180) &&
+        isOptionalString(data, 'battery', 160) &&
+        isBoundedStringList(data, 'mainComponents', 20) &&
+        isOptionalString(data, 'boardFeatures', 1200) &&
+        isOptionalString(data, 'versionHistory', 1200) &&
+        isBoundedStringList(data, 'availableDocs', 20) &&
+        data.verificationStatus in ['verified', 'partial', 'pending_verification'] &&
+        isBoundedStringList(data, 'pendingFields', 15) &&
+        isOptionalString(data, 'sourceReference', 300) &&
+        isBoundedString(data.ownerId, 1, 128) &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchematicDocument(data) {
+      return data.keys().hasAll([
+        'brand', 'exactModel', 'docType', 'origin', 'verificationStatus',
+        'sourceReference', 'licenseNotice', 'fileType', 'ownerId', 'isPublic', 'createdAt', 'updatedAt'
+      ]) &&
+        data.keys().hasOnly([
+          'brand', 'exactModel', 'boardRevision', 'docType', 'origin', 'docDate', 'version',
+          'verificationStatus', 'sourceReference', 'licenseNotice', 'fileType', 'fileUrl',
+          'storagePath', 'notes', 'ownerId', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.brand, 1, 80) &&
+        isBoundedString(data.exactModel, 1, 160) &&
+        isOptionalString(data, 'boardRevision', 80) &&
+        data.docType in [
+          'Diagrama de bloques', 'Esquema electrónico', 'Diagrama de circuitos',
+          'Diagrama de conexión', 'Vista de componentes', 'Mapa de placa',
+          'Documentación de conectores', 'Diagrama de alimentación', 'Documentación de señales',
+          'Manual de servicio', 'Diagrama de arquitectura'
+        ] &&
+        isBoundedString(data.origin, 1, 200) &&
+        isOptionalString(data, 'docDate', 40) &&
+        isOptionalString(data, 'version', 40) &&
+        data.verificationStatus in ['verified', 'partial', 'pending_verification'] &&
+        isBoundedString(data.sourceReference, 1, 300) &&
+        isBoundedString(data.licenseNotice, 1, 300) &&
+        data.fileType in ['pdf', 'image', 'vector'] &&
+        isOptionalString(data, 'fileUrl', 1000) &&
+        isOptionalString(data, 'storagePath', 400) &&
+        isOptionalString(data, 'notes', 2000) &&
+        isBoundedString(data.ownerId, 1, 128) &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatSession(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'deviceContext', 'createdAt', 'updatedAt']) &&
+        isBoundedString(data.ownerId, 1, 128) &&
+        isBoundedString(data.title, 1, 160) &&
+        isOptionalString(data, 'deviceContext', 200) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'ownerId', 'role', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['sessionId', 'ownerId', 'role', 'content', 'confidence', 'createdAt']) &&
+        data.sessionId == sessionId &&
+        isBoundedString(data.ownerId, 1, 128) &&
+        data.role in ['user', 'assistant'] &&
+        isBoundedString(data.content, 1, 20000) &&
+        (!( 'confidence' in data ) || data.confidence in ['high', 'medium', 'low', 'n/a']) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDiagnosticCase(data) {
+      return data.keys().hasAll([
+        'ownerId', 'brand', 'model', 'deviceType', 'faultCategory', 'symptom', 'reportMarkdown', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'brand', 'model', 'variant', 'deviceType', 'faultCategory',
+          'symptom', 'history', 'reportMarkdown', 'relatedDocIds', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.ownerId, 1, 128) &&
+        isBoundedString(data.brand, 1, 80) &&
+        isBoundedString(data.model, 1, 140) &&
+        isOptionalString(data, 'variant', 80) &&
+        isBoundedString(data.deviceType, 1, 80) &&
+        isBoundedString(data.faultCategory, 1, 80) &&
+        isBoundedString(data.symptom, 1, 1200) &&
+        isOptionalString(data, 'history', 2000) &&
+        isBoundedString(data.reportMarkdown, 1, 25000) &&
+        isBoundedStringList(data, 'relatedDocIds', 10) &&
+        data.status in ['open', 'resolved', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBoardAnalysis(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'summary', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'boardLabel', 'imageUrl', 'storagePath', 'summary', 'annotations', 'createdAt', 'updatedAt']) &&
+        isBoundedString(data.ownerId, 1, 128) &&
+        isBoundedString(data.title, 1, 160) &&
+        isOptionalString(data, 'boardLabel', 160) &&
+        isOptionalString(data, 'imageUrl', 1000) &&
+        isOptionalString(data, 'storagePath', 400) &&
+        isBoundedString(data.summary, 1, 12000) &&
+        (!( 'annotations' in data ) || (
+          data.annotations is list &&
+          data.annotations.size() <= 30 &&
+          (data.annotations.size() == 0 || data.annotations[0] is map)
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKnowledgeArticle(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'summary', 'content', 'verificationStatus', 'isPublic', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'category', 'brand', 'model', 'summary', 'content', 'verificationStatus', 'sources', 'isPublic', 'createdAt', 'updatedAt']) &&
+        isBoundedString(data.ownerId, 1, 128) &&
+        isBoundedString(data.title, 1, 200) &&
+        isBoundedString(data.category, 1, 80) &&
+        isOptionalString(data, 'brand', 80) &&
+        isOptionalString(data, 'model', 140) &&
+        isBoundedString(data.summary, 1, 1000) &&
+        isBoundedString(data.content, 1, 20000) &&
+        data.verificationStatus in ['verified', 'partial', 'pending_verification'] &&
+        isBoundedStringList(data, 'sources', 10) &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // === Collection Rules ===
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isVerified() &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        (incoming().role == 'technician' || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerified() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'specialty', 'unitsPreference', 'defaultSafetyMode', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /devices/{deviceId} {
+      allow get: if isValidId(deviceId) && isSignedIn() && (existing().isPublic == true || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(deviceId) && isVerified() &&
+        isValidDeviceRecord(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId) && isVerified() &&
+        isValidDeviceRecord(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'subcategory', 'brand', 'commercialModel', 'modelNumbers', 'releaseYear',
+              'os', 'processor', 'memory', 'storage', 'display', 'battery', 'mainComponents',
+              'boardFeatures', 'versionHistory', 'availableDocs', 'verificationStatus', 'pendingFields',
+              'sourceReference', 'isPublic', 'updatedAt'
+            ])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(deviceId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /schematics/{schematicId} {
+      allow get: if isValidId(schematicId) && isSignedIn() && (existing().isPublic == true || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(schematicId) && isVerified() &&
+        isValidSchematicDocument(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(schematicId) && isVerified() &&
+        isValidSchematicDocument(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'brand', 'exactModel', 'boardRevision', 'docType', 'origin', 'docDate', 'version',
+              'verificationStatus', 'sourceReference', 'licenseNotice', 'fileType', 'fileUrl',
+              'storagePath', 'notes', 'isPublic', 'updatedAt'
+            ])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(schematicId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /chatSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(sessionId) && isVerified() &&
+        isValidChatSession(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId) && isVerified() &&
+        isValidChatSession(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'deviceContext', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(sessionId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /messages/{messageId} {
+        allow get: if isValidId(sessionId) && isValidId(messageId) && isSignedIn() &&
+          get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow list: if isValidId(sessionId) && isSignedIn() &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(sessionId) && isValidId(messageId) && isVerified() &&
+          isValidChatMessage(incoming(), sessionId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/chatSessions/$(sessionId)) &&
+          get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(sessionId) && isValidId(messageId) && isVerified() &&
+          get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    match /diagnostics/{diagnosticId} {
+      allow get: if isValidId(diagnosticId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(diagnosticId) && isVerified() &&
+        isValidDiagnosticCase(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(diagnosticId) && isVerified() &&
+        isValidDiagnosticCase(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (existing().ownerId == request.auth.uid &&
+            existing().status != 'archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'symptom', 'history', 'reportMarkdown', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(diagnosticId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /boardAnalyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(analysisId) && isVerified() &&
+        isValidBoardAnalysis(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(analysisId) && isVerified() &&
+        isValidBoardAnalysis(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'boardLabel', 'summary', 'annotations', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(analysisId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /knowledgeArticles/{articleId} {
+      allow get: if isValidId(articleId) && isSignedIn() && (existing().isPublic == true || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(articleId) && isVerified() &&
+        isValidKnowledgeArticle(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(articleId) && isVerified() &&
+        isValidKnowledgeArticle(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'brand', 'model', 'summary', 'content', 'verificationStatus', 'sources', 'isPublic', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(articleId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}
